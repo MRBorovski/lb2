@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Radar Visualization</title>
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #111;
+            color: white;
+            text-align: center;
+        }
+
+        #radar {
+            width: 900px;
+            height: 900px;
+            margin: auto;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Radar Visualization</h1>
+
+<div id="radar"></div>
+
+<script>
+
+const targets = [];
+
+Plotly.newPlot(
+    'radar',
+    [{
+        type: 'scatterpolar',
+        mode: 'markers',
+        r: [],
+        theta: [],
+        marker: {
+            size: 10,
+            color: []
+        }
+    }],
+    {
+        paper_bgcolor: '#111',
+        plot_bgcolor: '#111',
+
+        polar: {
+
+            bgcolor: '#111',
+
+            angularaxis: {
+                direction: 'clockwise'
+            },
+
+            radialaxis: {
+                range: [0, 150]
+            }
+        }
+    }
+);
+
+const socket = new WebSocket("ws://localhost:21700");
+
+socket.onopen = () => {
+    console.log("Connected");
+};
+
+socket.onmessage = (event) => {
+
+    const data = JSON.parse(event.data);
+
+    data.echoResponses.forEach((echo) => {
+
+        const distance = 300000 * echo.time / 2;
+
+        targets.push({
+            angle: data.scanAngle,
+            distance: distance,
+            age: 0
+        });
+
+    });
+
+};
+
+function updateRadar() {
+
+    targets.forEach(target => {
+        target.age += 0.01;
+    });
+
+    const visibleTargets =
+        targets.filter(target => target.age < 3);
+
+    targets.length = 0;
+    targets.push(...visibleTargets);
+
+    const r = [];
+    const theta = [];
+    const colors = [];
+
+    visibleTargets.forEach(target => {
+
+        r.push(target.distance);
+        theta.push(target.angle);
+
+        const opacity =
+            Math.max(0, 1 - target.age / 3);
+
+        colors.push(
+            `rgba(0,255,0,${opacity})`
+        );
+    });
+
+    Plotly.react(
+    "radar",
+    [{
+        type: "scatterpolar",
+        mode: "markers",
+        r: r,
+        theta: theta,
+        marker: {
+            size: 10,
+            color: colors
+        }
+    }],
+    {
+        paper_bgcolor: "#111",
+        plot_bgcolor: "#111",
+
+        polar: {
+            bgcolor: "#111",
+
+            angularaxis: {
+                direction: "clockwise"
+            },
+
+            radialaxis: {
+                range: [0, 150]
+            }
+        }
+    }
+);
+
+}
+
+setInterval(updateRadar, 100);
+
+</script>
+
+</body>
+</html>
